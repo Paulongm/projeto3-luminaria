@@ -1,0 +1,9 @@
+# OS
+.DS_Store
+
+# build
+*.o
+C++/projeto3
+
+# IDE
+.vscode/
