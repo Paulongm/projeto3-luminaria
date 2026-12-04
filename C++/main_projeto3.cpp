@@ -9,6 +9,7 @@
 #include "camera3d.h"
 #include "cube.h"
 #include "error.h"
+#include "lens.h"
 #include "node.h"
 #include "phongmaterial.h"
 #include "pipeline.h"
@@ -41,9 +42,11 @@ struct Settings {
   bool bias = true;       // depth bias in the shadow pass (I)
   int map = 0;            // shadow map resolution: 0 = 2048, 1 = 512 (T)
   bool lamp = true;       // the light of the lamp's bulb (L)
+  bool lens = false;      // magnifier around the mouse cursor (V)
 };
 
 const int MAP_SIZE[2] = {2048, 512};
+const float LENS_ZOOM = 8.0f;
 const double CLEAR[3] = {0.015, 0.020, 0.035};
 
 const float MAIN_LIGHT[3] = {150.0f, 320.0f, 170.0f};
@@ -70,6 +73,8 @@ struct App {
   SpotLightPtr lampSpot;
   TexDepthPtr shadowMap[2][2];           // [resolution][light]
   Targets targets;
+  LensPtr magnifier;
+  float lensX = 0.0f, lensY = 0.0f;      // observed pixel (framebuffer, y down)
   Settings settings;
   int activeMap = 0;
 } app;
@@ -157,6 +162,7 @@ void Initialize ()
 {
   WGPUDevice device = app.ctx->GetDevice();
   app.algorithm = Algorithm::Make(device);
+  app.magnifier = Lens::Make(device, app.ctx->GetSurfaceFormat(), "../shaders/projeto3/lens.wgsl");
 
   app.camera = Camera3D::Make(225.0f, 215.0f, 325.0f);
   app.camera->SetCenter(0.0f, 28.0f, 0.0f);
@@ -319,10 +325,13 @@ Mat4 ShadowMatrix (const Camera3DPtr& lightCamera)
   return Mat4Multiply(bias, Mat4Multiply(lightCamera->GetProjMatrix({1, 1}), lightCamera->GetViewMatrix()));
 }
 
-// Renders one frame into `target`: two shadow passes and the scene pass.
-void RenderFrame (WGPUTexture target)
+// Renders one frame into `output`: two shadow passes and the scene pass.
+void RenderFrame (WGPUTexture output)
 {
   const Settings& s = app.settings;
+  // with the magnifier on, the scene goes to an offscreen frame first
+  WGPUTexture target = s.lens ? app.magnifier->Frame((int) wgpuTextureGetWidth(output), (int) wgpuTextureGetHeight(output))
+                              : output;
   int width = (int) wgpuTextureGetWidth(target), height = (int) wgpuTextureGetHeight(target);
   EnsureTargets(width, height);
   SelectShadowMap(s.map);
@@ -374,6 +383,7 @@ void RenderFrame (WGPUTexture target)
   fb.depthStencilAttachment = DepthAttachment(s.msaa ? app.targets.msaaDepthView : app.targets.depthView);
   app.algorithm->RenderPass(fb, app.scene, app.camera, {width, height});
   wgpuTextureViewRelease(targetView);
+  if (s.lens) app.magnifier->Draw(output, app.lensX, app.lensY, LENS_ZOOM);
 }
 
 // ---------------------------------------------------------------- interaction
@@ -386,6 +396,7 @@ std::string Describe (const Settings& s)
   out += std::string(" | mapa ") + std::to_string(MAP_SIZE[s.map]);
   out += std::string(" | bias ") + (s.bias ? "ligado" : "desligado");
   out += std::string(" | lampada ") + (s.lamp ? "acesa" : "apagada");
+  if (s.lens) out += " | lupa 8x";
   return out;
 }
 
@@ -427,6 +438,7 @@ void Keyboard (GLFWwindow* window, int key, int scancode, int action, int mods)
     case GLFW_KEY_I: s.bias = !s.bias; break;
     case GLFW_KEY_T: s.map = 1 - s.map; break;
     case GLFW_KEY_L: s.lamp = !s.lamp; SetLampMaterial(); break;
+    case GLFW_KEY_V: s.lens = !s.lens; break;
     default: return;
   }
   ShowSettings(window);
@@ -566,6 +578,14 @@ int main (int argc, char** argv)
       // a long stall (window being dragged) must not skip a whole jump
       app.scene->Update((float) std::fmin(now - last, 0.1));
       last = now;
+      if (app.settings.lens) {
+        double x, y;
+        int fbw2, fbh2;
+        glfwGetCursorPos(win, &x, &y);
+        ToFramebuffer(win, x, y, fbw2, fbh2);
+        app.lensX = (float) std::fmin(std::fmax(x, 0.0), (double) fbw2);
+        app.lensY = (float) std::fmin(std::fmax(fbh2 - y, 0.0), (double) fbh2);   // y down, like the pixels
+      }
       WGPUSurfaceTexture surface = app.ctx->GetCurrentTexture();
       if (surface.status == WGPUSurfaceGetCurrentTextureStatus_SuccessOptimal ||
           surface.status == WGPUSurfaceGetCurrentTextureStatus_SuccessSuboptimal) {

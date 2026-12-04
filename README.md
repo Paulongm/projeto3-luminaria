@@ -39,6 +39,7 @@ Requer GLFW (`brew install glfw`) e os headers e a biblioteca do wgpu-native em 
 | L | lâmpada acesa / apagada |
 | arrastar com o mouse | arcball |
 | roda do mouse | aproximar / afastar |
+| V | lupa: amplia 8 vezes os pixels sob o mouse (para ver o efeito do MSAA) |
 | Q | sair |
 
 O estado atual das opções aparece no título da janela.
@@ -48,6 +49,7 @@ O estado atual das opções aparece no título da janela.
 - `C++/main_projeto3.cpp`: cena, passadas de renderização, interação e medida de desempenho.
 - `C++/luxor/`: código da luminária do curso, estendido (`luxor.cpp`, `luxorengine.*` e `animation.*`).
 - `C++/spotlight.h`, `C++/spotlight.cpp`: luz em cone, usada pela lâmpada.
+- `C++/lens.h`, `C++/lens.cpp`, `shaders/projeto3/lens.wgsl`: lupa para inspecionar os pixels.
 - `shaders/projeto3/scene.wgsl`: iluminação por fragmento e sombras com PCF.
 - `shaders/projeto3/shadow.wgsl`: passada de profundidade do mapa de sombra.
 

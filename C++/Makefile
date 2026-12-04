@@ -51,6 +51,8 @@ CORE_SRC = \
   skybox.cpp \
   mesh.cpp
 
+CORE_SRC += lens.cpp
+
 LUXOR_SRC = \
   luxor/linearinterpolator.cpp \
   luxor/cubicinterpolator.cpp \
