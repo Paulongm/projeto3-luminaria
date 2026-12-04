@@ -6,15 +6,16 @@ using AnimationPtr = std::shared_ptr<Animation>;
 #define ANIMATION_H
 
 #include "movement.h"
+#include <vector>
 
 // Plays a list of Movements in sequence, never blended.
 class Animation {
   int m_curr;   // current movement
   std::vector<MovementPtr> m_moves;
 protected:
-  Animation (std::initializer_list<MovementPtr> moves);
+  Animation (const std::vector<MovementPtr>& moves);
 public:
-  static AnimationPtr Make (std::initializer_list<MovementPtr> moves);
+  static AnimationPtr Make (const std::vector<MovementPtr>& moves);
   virtual ~Animation ();
 
   // Returns true once the whole sequence has completed. A single large

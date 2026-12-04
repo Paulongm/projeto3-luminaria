@@ -7,50 +7,59 @@ using LuxorEnginePtr = std::shared_ptr<LuxorEngine>;
 
 #include "engine.h"
 #include "animation.h"
+#include "transform.h"
 #include <string>
+#include <vector>
 
+// The transforms of the lamp's subgraph that the engine drives (see
+// luxor.cpp for how they nest). "all" carries the lamp over the floor
+// (position and heading); "spin" and "flip" are used only in the air, by
+// the pirouette and the somersault; "neck" is the head's yaw, kept apart
+// from the head's pitch ("cupula") so the two never mix.
+struct LuxorJoints {
+  TransformPtr all, spin, flip, base, haste1, haste2, haste3, neck, cupula, lampada;
+};
+
+// The lamp's state machine: "up" or "down", at most one animation running.
+// Movements apply differences, so each animation starts where the previous
+// one left the joints. Animations are built when requested, since the new
+// jumps depend on where the head is looking at that moment.
 class LuxorEngine : public Engine {
+  LuxorJoints m_j;
   bool m_reverse;
-  float m_head_angle;
   std::string m_status;
   AnimationPtr m_curr_anim;
-  AnimationPtr m_stand_down_anim;
-  AnimationPtr m_jump_forward_anim;
-  TransformPtr m_trf_all;
-  TransformPtr m_trf_base;
-  TransformPtr m_trf_haste1;
-  TransformPtr m_trf_haste2;
-  TransformPtr m_trf_haste3;
-  TransformPtr m_trf_cupula;
-  TransformPtr m_trf_lampada;
-  protected:
-  LuxorEngine (TransformPtr trf_all,
-               TransformPtr trf_base,
-               TransformPtr trf_haste1,
-               TransformPtr trf_haste2,
-               TransformPtr trf_haste3,
-               TransformPtr trf_cupula,
-               TransformPtr trf_lampada
-              );
-  public:
-  static LuxorEnginePtr Make (TransformPtr trf_all,
-                              TransformPtr trf_base,
-                              TransformPtr trf_haste1,
-                              TransformPtr trf_haste2,
-                              TransformPtr trf_haste3,
-                              TransformPtr trf_cupula,
-                              TransformPtr trf_lampada
-                              );
+  float m_heading;      // body direction, degrees around y (0 = +z)
+  float m_headAngle;    // head yaw relative to the body, degrees
+  float m_x, m_z;       // where the lamp will be when the animation ends
+
+protected:
+  LuxorEngine (const LuxorJoints& joints);
+
+public:
+  static LuxorEnginePtr Make (const LuxorJoints& joints);
   virtual ~LuxorEngine ();
+
+  // from the course's engine
   bool StandUp ();
   bool StandDown ();
   bool JumpForward ();
   bool JumpBackward ();
-  void TurnHead (float angle);
+  bool TurnHead (float angle);
+
+  // new movements
+  bool JumpToGaze ();     // turn to where the head looks, jump there with a pirouette
+  bool Somersault ();     // jump forward with a front flip
+
+  void Reset ();          // back to the starting pose and place
+  bool IsBusy () const;
+  const std::string& GetStatus () const;
+
   virtual void Update (float dt);
+
 private:
-  void CreateStandDownAnimation ();
-  void CreateJumpForwardAnimation ();
+  bool FitsOnStage (float heading, float distance) const;
+  void Start (const std::vector<MovementPtr>& moves, bool reverse);
 };
 
 #endif

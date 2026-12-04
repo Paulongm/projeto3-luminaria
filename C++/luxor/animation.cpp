@@ -1,12 +1,12 @@
 #include "animation.h"
 #include "error.h"
 
-Animation::Animation (std::initializer_list<MovementPtr> moves)
+Animation::Animation (const std::vector<MovementPtr>& moves)
 : m_curr(0), m_moves(moves)
 {
   if (m_moves.empty()) Error::Fatal("Animation needs at least one Movement");
 }
-AnimationPtr Animation::Make (std::initializer_list<MovementPtr> moves)
+AnimationPtr Animation::Make (const std::vector<MovementPtr>& moves)
 {
   return AnimationPtr(new Animation(moves));
 }
